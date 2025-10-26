@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Puissance 4</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <h1>🎮 Puissance 4</h1>
+
+  <p class="status">
+    {{if .Winner}}🎉 Joueur {{.Winner}} a gagné !{{else if .Draw}}Match nul !{{else}}Tour du joueur {{.Player}}{{end}}
+  </p>
+
+  <div class="board">
+    {{range $row := .Grid}}
+      {{range $cell := $row}}
+        <div class="cell {{if eq $cell 1}}p1{{else if eq $cell 2}}p2{{end}}"></div>
+      {{end}}
+    {{end}}
+    {{range $i, $ := .Grid 0}} {{end}}
+  </div>
+
+  <div class="columns">
+    {{range $i, $ := (slice 0 1 2 3 4 5 6)}}
+      <form action="/play" method="POST">
+        <input type="hidden" name="col" value="{{$i}}">
+        <button type="submit" class="col-btn">↓</button>
+      </form>
+    {{end}}
+  </div>
+
+  <form action="/reset" method="POST">
+    <button type="submit" class="reset-btn">🔁 Recommencer</button>
+  </form>
+
+</body>
+</html>
