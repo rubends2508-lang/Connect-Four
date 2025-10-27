@@ -2,55 +2,53 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Power4 Web</title>
+  <title>Puissance 4</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <h1>🎮 Puissance 4</h1>
+  <div class="container">
+    <h1>🎮 Puissance 4</h1>
 
-  {{if .GameOver}}
-    <h2>{{.Message}}</h2>
-  {{else}}
-    <h2>Tour du joueur <span class="p{{.CurrentPlayer}}"> {{.CurrentPlayer}}</span></h2>
-  {{end}}
+    {{if .GameOver}}
+      <h2 class="message">{{.Message}}</h2>
+    {{else}}
+      <h2 class="message">Tour du <span class="player player{{.CurrentPlayer}}">Joueur {{.CurrentPlayer}}</span></h2>
+    {{end}}
 
-  <form method="post" action="/play">
-    <table>
-      <thead>
-        <tr>
-          <!-- 7 boutons pour les 7 colonnes -->
-          <th><button type="submit" name="col" value="0" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="1" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="2" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="3" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="4" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="5" {{if .GameOver}}disabled{{end}}>↓</button></th>
-          <th><button type="submit" name="col" value="6" {{if .GameOver}}disabled{{end}}>↓</button></th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Affichage du plateau -->
-        {{range $i, $row := .Board}}
-          <tr>
-            {{range $j, $cell := $row}}
-              <td>
+    <form method="post" action="/play" class="board-form">
+      <div class="board">
+        <div class="columns">
+          <!-- Boutons pour les colonnes -->
+          <button type="submit" name="col" value="0" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="1" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="2" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="3" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="4" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="5" {{if .GameOver}}disabled{{end}}>↓</button>
+          <button type="submit" name="col" value="6" {{if .GameOver}}disabled{{end}}>↓</button>
+        </div>
+
+        <div class="grid">
+          {{range $i, $row := .Board}}
+            <div class="row">
+              {{range $j, $cell := $row}}
                 {{if eq $cell 1}}
                   <div class="cell red"></div>
                 {{else if eq $cell 2}}
-                  <div class="cell blue"></div>
+                  <div class="cell yellow"></div>
                 {{else}}
                   <div class="cell empty"></div>
                 {{end}}
-              </td>
-            {{end}}
-          </tr>
-        {{end}}
-      </tbody>
-    </table>
-  </form>
+              {{end}}
+            </div>
+          {{end}}
+        </div>
+      </div>
+    </form>
 
-  <form action="/reset" method="get" style="margin-top: 10px;">
-    <button type="submit">🔄 Rejouer</button>
-  </form>
+    <form action="/reset" method="get">
+      <button type="submit" class="reset-btn">🔄 Nouvelle partie</button>
+    </form>
+  </div>
 </body>
 </html>
