@@ -2,37 +2,55 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Puissance 4</title>
+  <title>Power4 Web</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <h1>Puissance 4</h1>
+  <h1>🎮 Puissance 4</h1>
 
-  {{if eq .Winner 0}}
-    <p>Tour du joueur <strong>{{.Current}}</strong></p>
-  {{else if eq .Winner 3}}
-    <p><strong>Match nul !</strong></p>
+  {{if .GameOver}}
+    <h2>{{.Message}}</h2>
   {{else}}
-    <p><strong>Le joueur {{.Winner}} a gagné 🎉</strong></p>
+    <h2>Tour du joueur <span class="p{{.CurrentPlayer}}"> {{.CurrentPlayer}}</span></h2>
   {{end}}
 
-  <div class="controls">
-    <form method="POST" action="/play">
-      {{range $i := (slice 0 1 2 3 4 5 6)}}
-        <button type="submit" name="col" value="{{$i}}">Col {{$i}}</button>
-      {{end}}
-    </form>
-    <a href="/reset">Recommencer</a>
-  </div>
-
-  <table>
-    {{range $r, $row := .Board}}
-      <tr>
-        {{range $c, $cell := $row}}
-          <td class="cell {{if eq $cell 1}}p1{{else if eq $cell 2}}p2{{end}}"></td>
+  <form method="post" action="/play">
+    <table>
+      <thead>
+        <tr>
+          <!-- 7 boutons pour les 7 colonnes -->
+          <th><button type="submit" name="col" value="0" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="1" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="2" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="3" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="4" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="5" {{if .GameOver}}disabled{{end}}>↓</button></th>
+          <th><button type="submit" name="col" value="6" {{if .GameOver}}disabled{{end}}>↓</button></th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Affichage du plateau -->
+        {{range $i, $row := .Board}}
+          <tr>
+            {{range $j, $cell := $row}}
+              <td>
+                {{if eq $cell 1}}
+                  <div class="cell red"></div>
+                {{else if eq $cell 2}}
+                  <div class="cell blue"></div>
+                {{else}}
+                  <div class="cell empty"></div>
+                {{end}}
+              </td>
+            {{end}}
+          </tr>
         {{end}}
-      </tr>
-    {{end}}
-  </table>
+      </tbody>
+    </table>
+  </form>
+
+  <form action="/reset" method="get" style="margin-top: 10px;">
+    <button type="submit">🔄 Rejouer</button>
+  </form>
 </body>
 </html>

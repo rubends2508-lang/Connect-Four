@@ -4,55 +4,53 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"sync"
 )
 
 const (
-	Cols = 7
-	Rows = 6
+	rows = 6
+	cols = 7
 )
 
-// Game structure
+// Structure du jeu
 type Game struct {
-	Board   [Rows][Cols]int
-	Current int
-	Winner  int // 0 = none, 1/2 = winner, 3 = draw
-	mu      sync.Mutex
+	Board         [rows][cols]int // 0 = vide, 1 = joueur1, 2 = joueur2
+	CurrentPlayer int
+	GameOver      bool
+	Message       string
+	mu            sync.Mutex
 }
 
 var (
-	game *Game
-	tpl  *template.Template
+	tmpl *template.Template
+	game = NewGame()
 )
 
-func init() {
-	game = &Game{Current: 1}
-
-	// Load templates
-	var err error
-	tpl, err = template.ParseFiles(filepath.Join("templates", "index.html"))
-	if err != nil {
-		log.Fatalf("Erreur lors du chargement du template : %v", err)
-	}
+// Initialise un nouveau jeu
+func NewGame() *Game {
+	return &Game{CurrentPlayer: 1}
 }
 
 func main() {
-	mux := http.NewServeMux()
+	var err error
 
-	// Routes
-	mux.HandleFunc("/", handleIndex)
-	mux.HandleFunc("/play", handlePlay)
-	mux.HandleFunc("/reset", handleReset)
+	// Charge le template HTML
+	tmpl, err = template.ParseFiles("templates/index.html")
+	if err != nil {
+		log.Fatalf("Erreur de template : %v", err)
+	}
+
+	// Routes HTTP
+	http.HandleFunc("/", handleIndex)
+	http.HandleFunc("/play", handlePlay)
+	http.HandleFunc("/reset", handleReset)
 
 	// Fichiers statiques (CSS)
-	fs := http.FileServer(http.Dir("static"))
-	mux.Handle("/static/", http.StripPrefix("/static/", fs))
+	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	log.Println("Serveur démarré sur http://localhost:8080")
-	err := http.ListenAndServe(":8080", mux)
-	if err != nil {
+	log.Println("Serveur lancé sur http://localhost:8080")
+	if err := http.ListenAndServe(":8080", nil); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -60,23 +58,26 @@ func main() {
 // Page principale
 func handleIndex(w http.ResponseWriter, r *http.Request) {
 	game.mu.Lock()
-	data := struct {
-		Board   [Rows][Cols]int
-		Current int
-		Winner  int
-	}{
-		Board:   game.Board,
-		Current: game.Current,
-		Winner:  game.Winner,
-	}
-	game.mu.Unlock()
+	defer game.mu.Unlock()
 
-	if err := tpl.Execute(w, data); err != nil {
+	data := struct {
+		Board         [rows][cols]int
+		CurrentPlayer int
+		GameOver      bool
+		Message       string
+	}{
+		Board:         game.Board,
+		CurrentPlayer: game.CurrentPlayer,
+		GameOver:      game.GameOver,
+		Message:       game.Message,
+	}
+
+	if err := tmpl.Execute(w, data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-// Gestion du clic sur une colonne
+// Joue un coup
 func handlePlay(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -85,63 +86,75 @@ func handlePlay(w http.ResponseWriter, r *http.Request) {
 
 	colStr := r.FormValue("col")
 	col, err := strconv.Atoi(colStr)
-	if err != nil || col < 0 || col >= Cols {
-		http.Error(w, "Colonne invalide", http.StatusBadRequest)
-		return
-	}
-
-	game.mu.Lock()
-	defer game.mu.Unlock()
-
-	if game.Winner != 0 {
+	if err != nil || col < 0 || col >= cols {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
 
-	// Placer le pion
-	placed := false
-	for row := Rows - 1; row >= 0; row-- {
-		if game.Board[row][col] == 0 {
-			game.Board[row][col] = game.Current
-			placed = true
+	game.mu.Lock()
+	defer game.mu.Unlock()
 
-			if checkWin(game.Board, row, col, game.Current) {
-				game.Winner = game.Current
-			} else if checkDraw(game.Board) {
-				game.Winner = 3
-			} else {
-				if game.Current == 1 {
-					game.Current = 2
-				} else {
-					game.Current = 1
-				}
+	if game.GameOver {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	// Trouve la première ligne vide dans la colonne
+	for rIdx := rows - 1; rIdx >= 0; rIdx-- {
+		if game.Board[rIdx][col] == 0 {
+			game.Board[rIdx][col] = game.CurrentPlayer
+
+			// Vérifie victoire
+			if checkWin(game.Board, rIdx, col, game.CurrentPlayer) {
+				game.GameOver = true
+				game.Message = "🎉 Joueur " + strconv.Itoa(game.CurrentPlayer) + " a gagné !"
+				break
 			}
+
+			// Vérifie égalité
+			if isDraw(game.Board) {
+				game.GameOver = true
+				game.Message = "Match nul 🤝"
+				break
+			}
+
+			// Change de joueur
+			if game.CurrentPlayer == 1 {
+				game.CurrentPlayer = 2
+			} else {
+				game.CurrentPlayer = 1
+			}
+
 			break
 		}
 	}
 
-	if !placed {
-		log.Println("Colonne pleine, coup ignoré")
-	}
-
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// Réinitialiser le jeu
+// Réinitialise la partie
 func handleReset(w http.ResponseWriter, r *http.Request) {
 	game.mu.Lock()
 	defer game.mu.Unlock()
-	game.Board = [Rows][Cols]int{}
-	game.Current = 1
-	game.Winner = 0
+
+	for i := range game.Board {
+		for j := range game.Board[i] {
+			game.Board[i][j] = 0
+		}
+	}
+
+	game.CurrentPlayer = 1
+	game.GameOver = false
+	game.Message = ""
+
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// Vérifie si la grille est pleine
-func checkDraw(b [Rows][Cols]int) bool {
-	for r := 0; r < Rows; r++ {
-		for c := 0; c < Cols; c++ {
-			if b[r][c] == 0 {
+// Vérifie si le plateau est plein
+func isDraw(b [rows][cols]int) bool {
+	for i := 0; i < rows; i++ {
+		for j := 0; j < cols; j++ {
+			if b[i][j] == 0 {
 				return false
 			}
 		}
@@ -149,28 +162,27 @@ func checkDraw(b [Rows][Cols]int) bool {
 	return true
 }
 
-// Vérifie une victoire
-func checkWin(b [Rows][Cols]int, row, col, p int) bool {
+// Vérifie si un joueur a aligné 4 pions
+func checkWin(b [rows][cols]int, r0, c0, player int) bool {
 	directions := [][2]int{{0, 1}, {1, 0}, {1, 1}, {1, -1}}
 
 	for _, d := range directions {
-		dr, dc := d[0], d[1]
 		count := 1
 
-		// Vers l'avant
-		r, c := row+dr, col+dc
-		for r >= 0 && r < Rows && c >= 0 && c < Cols && b[r][c] == p {
+		// Avant
+		r, c := r0+d[0], c0+d[1]
+		for r >= 0 && r < rows && c >= 0 && c < cols && b[r][c] == player {
 			count++
-			r += dr
-			c += dc
+			r += d[0]
+			c += d[1]
 		}
 
-		// Vers l'arrière
-		r, c = row-dr, col-dc
-		for r >= 0 && r < Rows && c >= 0 && c < Cols && b[r][c] == p {
+		// Arrière
+		r, c = r0-d[0], c0-d[1]
+		for r >= 0 && r < rows && c >= 0 && c < cols && b[r][c] == player {
 			count++
-			r -= dr
-			c -= dc
+			r -= d[0]
+			c -= d[1]
 		}
 
 		if count >= 4 {
